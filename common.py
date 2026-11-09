@@ -38,6 +38,17 @@ def fetch_prices(symbols: tuple[str, ...], period: str = "2y", interval: str = "
     return out
 
 
+@st.cache_data(ttl=900, show_spinner=False)
+def fetch_index(ticker: str = "^NSEI", period: str = "2y") -> pd.Series:
+    """Daily closes of an index, indexed by plain dates like fetch_prices."""
+    try:
+        s = yf.Ticker(ticker).history(period=period, interval="1d", auto_adjust=True).Close
+    except Exception:
+        return pd.Series(dtype=float)
+    s.index = s.index.tz_localize(None).normalize()
+    return s
+
+
 def _info(symbol: str) -> dict:
     try:
         info = yf.Ticker(f"{symbol}.NS").info

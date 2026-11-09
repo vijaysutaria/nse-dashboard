@@ -1,0 +1,29 @@
+name: Record daily signals
+
+# Every weekday at 17:00 IST (11:30 UTC), after NSE closes, store the day's swing and long-term
+# signals in the app's database so the Strategy check page can measure their real track record.
+on:
+  schedule:
+    - cron: "30 11 * * 1-5"
+  workflow_dispatch:
+
+jobs:
+  record:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Record signals
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: |
+          if [ -z "$DATABASE_URL" ]; then
+            echo "::error::Add the DATABASE_URL repository secret (Settings → Secrets and variables → Actions)."
+            exit 1
+          fi
+          python record_signals.py

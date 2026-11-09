@@ -35,6 +35,20 @@ holdings = sa.Table(
 )
 
 
+signal_log = sa.Table(
+    "signal_log", meta,
+    sa.Column("id", sa.Integer, primary_key=True),
+    sa.Column("run_date", sa.Date, nullable=False, index=True),  # market date the signal is for
+    sa.Column("symbol", sa.String(30), nullable=False),
+    sa.Column("strategy", sa.String(10), nullable=False),  # "swing" or "long"
+    sa.Column("signal", sa.String(30), nullable=False),
+    sa.Column("score", sa.Float),
+    sa.Column("price", sa.Float),
+    sa.Column("created_at", sa.DateTime, nullable=False),
+    sa.UniqueConstraint("run_date", "symbol", "strategy"),
+)
+
+
 def secret(name: str) -> str | None:
     try:
         value = st.secrets.get(name)
@@ -110,6 +124,27 @@ def save_holdings(user_id: int, kind: str, df: pd.DataFrame) -> None:
         c.execute(holdings.delete().where(holdings.c.user_id == user_id, holdings.c.kind == kind))
         if records:
             c.execute(holdings.insert(), records)
+
+
+def log_signals(rows: list[dict]) -> int:
+    """Store one day's signals; re-running for the same day and stock replaces that row."""
+    if not rows:
+        return 0
+    now = datetime.utcnow()
+    with engine().begin() as c:
+        for r in rows:
+            c.execute(signal_log.delete().where(signal_log.c.run_date == r["run_date"],
+                                                signal_log.c.symbol == r["symbol"],
+                                                signal_log.c.strategy == r["strategy"]))
+        c.execute(signal_log.insert(), [dict(r, created_at=now) for r in rows])
+    return len(rows)
+
+
+def load_signal_log() -> pd.DataFrame:
+    with engine().connect() as c:
+        rows = c.execute(sa.select(signal_log).order_by(signal_log.c.run_date, signal_log.c.symbol)).all()
+    return pd.DataFrame([dict(r._mapping) for r in rows],
+                        columns=["id", "run_date", "symbol", "strategy", "signal", "score", "price", "created_at"])
 
 
 def holdings_editor(kind: str, with_date: bool) -> pd.DataFrame:

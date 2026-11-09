@@ -74,33 +74,56 @@ def trade_plan(df: pd.DataFrame, atr_stop: float, rr: float) -> dict:
                 risk_pct=(entry - stop) / entry * 100, reward_pct=(target - entry) / entry * 100)
 
 
-def backtest(df: pd.DataFrame, atr_stop: float, rr: float) -> tuple[pd.DataFrame, list]:
-    """Enter next open on BUY; exit at stop, target, or SELL signal. One position at a time."""
+def signal_series(df: pd.DataFrame) -> tuple[pd.Series, pd.Series]:
+    """signal() and score_row() points for every bar at once (same rules, vectorised)."""
+    c, hist = df["Close"], df["MACDhist"]
+    pts = ((c > df.SMA200).astype(int) + (df.SMA50 > df.SMA200).astype(int)
+           + ((c > df.SMA20) & (df.SMA20 > df.SMA50)).astype(int)
+           + (df.MACD > df.MACDsig).astype(int)
+           + ((hist > 0) & (hist.rolling(6, min_periods=1).min() < 0)).astype(int)
+           + ((df.RSI >= 45) & (df.RSI <= 68)).astype(int)
+           + ((df.VolRatio >= 1.3) & (c > c.shift())).astype(int))
+    sell = (df.RSI >= 75) | ((c < df.SMA50) & (df.MACD < df.MACDsig))
+    buy = ~sell & (pts >= 5) & (df.RSI < 70)
+    watch = ~sell & ~buy & (pts >= 3)
+    sig = np.select([sell, buy, watch], ["SELL / AVOID", "BUY", "WATCH"], "NEUTRAL")
+    return pd.Series(sig, index=df.index), pts
+
+
+def backtest(df: pd.DataFrame, atr_stop: float, rr: float, cost_pct: float = 0.4,
+             start: int = 200) -> tuple[pd.DataFrame, list]:
+    """Enter next open on BUY; exit at stop, target, or SELL signal. One position at a time.
+
+    cost_pct is the round-trip cost (brokerage, STT, stamp duty, exchange fees, slippage) taken off
+    every trade. If a day opens beyond the stop or target, the fill is at that open, as in real life.
+    """
+    sig = signal_series(df)[0].to_numpy()
+    o, h, l, atr = (df[k].to_numpy() for k in ("Open", "High", "Low", "ATR"))
+    idx = df.index
     trades, markers, pos = [], [], None
-    for i in range(200, len(df) - 1):
-        row, nxt = df.iloc[i], df.iloc[i + 1]
+    for i in range(start, len(df) - 1):
         if pos is None:
-            if signal(df, i) == "BUY":
-                entry = nxt.Open
-                stop = entry - atr_stop * row.ATR
-                pos = dict(date=df.index[i + 1], entry=entry, stop=stop,
-                           target=entry + rr * (entry - stop))
-                markers.append(("buy", df.index[i + 1], entry))
+            if sig[i] == "BUY":
+                entry = o[i + 1]
+                stop = entry - atr_stop * atr[i]
+                pos = dict(i=i + 1, entry=entry, stop=stop, target=entry + rr * (entry - stop))
+                markers.append(("buy", idx[i + 1], entry))
             continue
         exit_px = reason = None
-        if nxt.Low <= pos["stop"]:
-            exit_px, reason = pos["stop"], "Stop-loss"
-        elif nxt.High >= pos["target"]:
-            exit_px, reason = pos["target"], "Target"
-        elif signal(df, i) == "SELL / AVOID":
-            exit_px, reason = nxt.Open, "Sell signal"
+        if l[i + 1] <= pos["stop"]:
+            exit_px, reason = min(o[i + 1], pos["stop"]), "Stop-loss"
+        elif h[i + 1] >= pos["target"]:
+            exit_px, reason = max(o[i + 1], pos["target"]), "Target"
+        elif sig[i] == "SELL / AVOID":
+            exit_px, reason = o[i + 1], "Sell signal"
         if exit_px is not None:
-            trades.append(dict(Entry=pos["date"].date(), Exit=df.index[i + 1].date(),
+            net = (exit_px / pos["entry"]) * (1 - cost_pct / 100) - 1
+            trades.append(dict(Entry=idx[pos["i"]].date(), Exit=idx[i + 1].date(),
                                Buy=round(pos["entry"], 2), Sell=round(exit_px, 2),
-                               Return_pct=round((exit_px / pos["entry"] - 1) * 100, 2), Reason=reason))
-            markers.append(("sell", df.index[i + 1], exit_px))
+                               Return_pct=round(net * 100, 2), Days=i + 1 - pos["i"], Reason=reason))
+            markers.append(("sell", idx[i + 1], exit_px))
             pos = None
-    return pd.DataFrame(trades), markers
+    return pd.DataFrame(trades, columns=["Entry", "Exit", "Buy", "Sell", "Return_pct", "Days", "Reason"]), markers
 
 
 def color_signal(v):

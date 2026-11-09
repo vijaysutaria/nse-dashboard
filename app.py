@@ -156,7 +156,8 @@ with tab_detail:
         b3.metric("Strategy return", f"{comp:+.1f}%")
         b4.metric("Buy & hold return", f"{bh:+.1f}%")
         st.dataframe(trades, hide_index=True, width="stretch")
-        st.caption("Simplified: no costs or slippage. Past results don't predict future returns.")
+        st.caption("Each trade includes ~0.4% round-trip costs (brokerage, STT, fees, slippage). Past results "
+                   "don't predict future returns. See **Strategy check** for the test across all 50 stocks.")
 
 with tab_port:
     st.markdown("Enter what you hold. Each position is checked against its stop, target and the sell rules.")

@@ -18,4 +18,5 @@ else:
         st.Page("app.py", title="Swing trading screener", icon="📈"),
         st.Page("intraday.py", title="Intraday trading", icon="⚡"),
         st.Page("stock.py", title="Stock details", icon="🔍"),
+        st.Page("track_record.py", title="Strategy check", icon="📏"),
     ]).run()

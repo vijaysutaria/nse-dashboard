@@ -17,4 +17,5 @@ else:
         st.Page("long_term.py", title="Long-term investing", icon="🏦", default=True),
         st.Page("app.py", title="Swing trading screener", icon="📈"),
         st.Page("intraday.py", title="Intraday trading", icon="⚡"),
+        st.Page("stock.py", title="Stock details", icon="🔍"),
     ]).run()

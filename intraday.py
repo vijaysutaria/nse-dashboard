@@ -12,6 +12,7 @@ import streamlit as st
 import yfinance as yf
 
 from common import NIFTY_50
+from views import CLICK_HINT, open_details_on_select
 
 IST = ZoneInfo("Asia/Kolkata")
 MARKET_OPEN, MARKET_CLOSE, SQUARE_OFF = time(9, 15), time(15, 30), time(15, 15)
@@ -166,8 +167,11 @@ def body():
     with tab_setups:
         only = st.toggle("Only LONG / SHORT setups", key="id_only")
         view = table[table.Setup.str.match("LONG|SHORT")] if only else table
-        st.dataframe(view.style.format(fmt, na_rep="—").map(color_setup, subset=["Setup"]),
-                     hide_index=True, width="stretch", height=min(38 * (len(view) + 1), 720))
+        st.caption(CLICK_HINT)
+        ev = st.dataframe(view.style.format(fmt, na_rep="—").map(color_setup, subset=["Setup"]),
+                          hide_index=True, width="stretch", height=min(38 * (len(view) + 1), 720),
+                          on_select="rerun", selection_mode="single-row", key="id_setups_table")
+        open_details_on_select(ev, view.Symbol.tolist(), "id_setups_table")
         st.caption(f"Qty risks about {risk_pct}% of ₹{capital:,} if the stop is hit, without leverage. "
                    "Brokerage, STT and slippage are not included. Square off intraday positions by 3:15 PM.")
 

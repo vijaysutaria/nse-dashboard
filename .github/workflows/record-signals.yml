@@ -12,8 +12,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
           cache: pip
@@ -23,7 +23,7 @@ jobs:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
         run: |
           if [ -z "$DATABASE_URL" ]; then
-            echo "::error::Add the DATABASE_URL repository secret (Settings → Secrets and variables → Actions)."
-            exit 1
+            echo "::warning::Skipped: add the DATABASE_URL repository secret (Settings → Secrets and variables → Actions) to start recording."
+            exit 0
           fi
           python record_signals.py

@@ -14,7 +14,8 @@ import streamlit as st
 import yfinance as yf
 from plotly.subplots import make_subplots
 
-from common import NIFTY_50, fetch_fundamentals, fetch_prices
+from common import fetch_fundamentals, fetch_prices
+from universes import DEFAULT_UNIVERSE, all_nse, universe
 from scoring import VERDICT_COLORS, evaluate, sector_pe_medians
 from signals import COLORS, add_indicators, score_row, signal
 from views import CLICK_HINT, open_details_on_select
@@ -143,21 +144,21 @@ def period_return(s: pd.Series, delta: timedelta, annualise_years: float | None 
 
 
 # ---------------------------------------------------------------- choose stock
-choices = list(NIFTY_50)
+stocks = all_nse()
+names = dict(zip(stocks.symbol, stocks.name))
+choices = stocks.symbol.tolist()
 current = st.session_state.get("detail_symbol", "RELIANCE")
-if current not in choices:
+if current not in names:
     choices = [current] + choices
-c_sel, c_any = st.columns([2, 1])
-sym = c_sel.selectbox("Stock", choices, index=choices.index(current), key="sd_pick")
-typed = c_any.text_input("…or any NSE symbol", placeholder="e.g. IRCTC", key="sd_typed").strip().upper()
-if typed and typed != current:
-    st.session_state["detail_symbol"] = typed
-    st.session_state.pop("sd_pick", None)
-    st.session_state["sd_typed"] = ""
-    st.rerun()
-if sym != current:
-    st.session_state["detail_symbol"] = sym
-    st.rerun()
+
+
+def _picked():
+    st.session_state["detail_symbol"] = st.session_state["sd_pick"]
+
+
+st.session_state["sd_pick"] = current  # keeps the box in step when arriving from a table click
+sym = st.selectbox(f"Search all {len(stocks):,} NSE stocks by name or symbol", choices, key="sd_pick",
+                   on_change=_picked, format_func=lambda s: f"{s} · {names.get(s, '')}")
 
 with st.spinner(f"Loading {sym}…"):
     info = get_info(sym)
@@ -196,7 +197,7 @@ st.markdown(f"**52-week range** · Low {inr(lo52)} &nbsp;→&nbsp; High {inr(hi5
 st.progress(min(max(pos, 0.0), 1.0))
 
 # ---------------------------------------------------------------- dashboard signals + decision snapshot
-funds_all = fetch_fundamentals(tuple(NIFTY_50))
+funds_all = fetch_fundamentals(tuple(universe(DEFAULT_UNIVERSE)))
 sector_pe, overall_pe = sector_pe_medians(funds_all)
 weekly = fetch_prices((sym,), period="10y", interval="1wk", min_rows=60).get(sym)
 lt = evaluate(info, weekly, sector_pe.get(info.get("sector"), overall_pe)) if weekly is not None else None
@@ -500,7 +501,8 @@ with tabs[6]:
                      "Revenue growth %": (f.get("revenueGrowth") or np.nan) * 100,
                      "Div yield %": f.get("dividendYield")})
     peer_df = pd.DataFrame(rows).sort_values("Market cap (₹ Cr)", ascending=False).reset_index(drop=True)
-    st.markdown(f"**{sector or 'Same-sector'} companies in the Nifty 50**, with {sym} highlighted. {CLICK_HINT}")
+    st.markdown(f"**{sector or 'Same-sector'} companies in the {DEFAULT_UNIVERSE}**, with {sym} highlighted. "
+                f"{CLICK_HINT}")
     ev = st.dataframe(peer_df.style.format({"Market cap (₹ Cr)": "{:,.0f}", "P/E": "{:.1f}", "P/B": "{:.2f}",
                                             "ROE %": "{:.1f}", "Net margin %": "{:.1f}",
                                             "Revenue growth %": "{:+.1f}", "Div yield %": "{:.2f}"}, na_rep="—")

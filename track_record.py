@@ -1,6 +1,6 @@
 """Strategy check: does the dashboard's advice actually work?
 
-1. Backtest: the swing rules on every Nifty 50 stock over 10 years, with trading costs, against buy-and-hold.
+1. Backtest: the swing rules on every Nifty 100 stock over 10 years, with trading costs, against buy-and-hold.
 2. Track record: what really happened after each signal the dashboard recorded (forward-only, no hindsight).
 """
 import numpy as np
@@ -8,7 +8,8 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
-from common import NIFTY_50, fetch_index, fetch_prices
+from common import fetch_index, fetch_prices
+from universes import DEFAULT_UNIVERSE, universe
 from db import load_signal_log, log_signals
 from signals import add_indicators, backtest
 from views import CLICK_HINT, open_details_on_select
@@ -24,7 +25,7 @@ def cagr(total: float, years: float) -> float:
 
 @st.cache_data(ttl=86400, show_spinner=False)
 def run_backtest(atr_stop: float, rr: float, cost: float):
-    data = fetch_prices(tuple(NIFTY_50), period="10y")
+    data = fetch_prices(tuple(universe(DEFAULT_UNIVERSE)), period="10y")
     nifty = fetch_index("^NSEI", "10y")
     per_stock, trades = [], []
     for sym, df in data.items():
@@ -84,7 +85,7 @@ with tab_bt:
     cost = c[2].select_slider("Round-trip cost %", [0.0, 0.2, 0.4, 0.6, 0.8], value=0.4, key="bt_cost",
                               help="Brokerage + STT (0.1% each side on delivery) + stamp duty + exchange fees "
                                    "+ slippage. About 0.3–0.5% for a typical delivery trade.")
-    with st.spinner("Testing the rules on 10 years of daily data for 50 stocks (first run ≈ 30 s)…"):
+    with st.spinner("Testing the rules on 10 years of daily data for 100 stocks (first run ≈ 1 min)…"):
         ps, trades = run_backtest(atr_stop, rr, cost)
 
     if ps.empty or trades.empty:
@@ -145,7 +146,7 @@ with tab_bt:
 - **Costs:** {cost}% is taken off every round trip. If a day opens beyond the stop or target, the fill is at that open.
 - **Fair comparison:** buy-and-hold uses the same stock over the same dates. Money sitting idle between trades earns
   nothing here; in reality it could earn ~6–7% a year in a liquid fund, which would help the strategy a little.
-- **Survivorship bias:** it tests *today's* Nifty 50, which includes companies that did well enough to stay in the index.
+- **Survivorship bias:** it tests *today's* Nifty 100, which includes companies that did well enough to stay in the index.
   That flatters buy-and-hold more than the strategy, but both look better than they would have in real time.
 - **No hindsight in the rules:** they were written before this test and not tuned to it. Changing the sliders until the
   numbers look good *would* add hindsight, so treat the default settings as the honest result.
@@ -156,14 +157,14 @@ with tab_bt:
 # ---------------------------------------------------------------- track record
 with tab_tr:
     log = load_signal_log()
-    st.markdown("Every weekday after market close, the dashboard records each Nifty 50 stock's swing signal and "
+    st.markdown("Every weekday after market close, the dashboard records each Nifty 100 stock's swing signal and "
                 "long-term verdict. This tab then checks what the price **actually did** afterwards, compared with "
                 "the Nifty 50. Nothing here uses hindsight, so after a few months it's the best evidence of "
                 "whether the advice is any good.")
     b1, b2 = st.columns([1, 3])
     if b1.button("📥 Record today's signals now", help="Normally automatic. Safe to press: it replaces today's rows."):
         from record_signals import compute_today
-        with st.spinner("Calculating today's signals for 50 stocks…"):
+        with st.spinner("Calculating today's signals for 100 stocks…"):
             n = log_signals(compute_today())
         st.toast(f"Recorded {n} signals")
         st.rerun()

@@ -11,7 +11,8 @@ import plotly.graph_objects as go
 import streamlit as st
 from plotly.subplots import make_subplots
 
-from common import NIFTY_50, fetch_prices as fetch
+from common import fetch_prices as fetch
+from universes import universe_picker
 from db import holdings_editor
 from signals import COLORS, add_indicators, backtest, color_signal, score_row, signal, trade_plan
 from views import CLICK_HINT, goto_details, open_details_on_select
@@ -19,10 +20,7 @@ from views import CLICK_HINT, goto_details, open_details_on_select
 
 # ---------------------------------------------------------------- sidebar
 st.sidebar.title("⚙️ Settings")
-universe = st.sidebar.multiselect("Stock universe (NSE symbols)", NIFTY_50, default=NIFTY_50)
-extra = st.sidebar.text_input("Add more NSE symbols (comma-separated)", placeholder="IRCTC, DMART, PIDILITIND")
-if extra:
-    universe = list(dict.fromkeys(universe + [s.strip().upper() for s in extra.split(",") if s.strip()]))
+universe, list_name = universe_picker("sw")
 atr_stop = st.sidebar.slider("Stop-loss distance (× ATR)", 1.0, 4.0, 2.0, 0.5)
 rr = st.sidebar.slider("Reward : Risk ratio for target", 1.0, 4.0, 2.0, 0.5)
 capital = st.sidebar.number_input("Capital per trade (₹)", 1000, 10_000_000, 100_000, 5000)
@@ -157,7 +155,7 @@ with tab_detail:
         b4.metric("Buy & hold return", f"{bh:+.1f}%")
         st.dataframe(trades, hide_index=True, width="stretch")
         st.caption("Each trade includes ~0.4% round-trip costs (brokerage, STT, fees, slippage). Past results "
-                   "don't predict future returns. See **Strategy check** for the test across all 50 stocks.")
+                   "don't predict future returns. See **Strategy check** for the test across the Nifty 100.")
 
 with tab_port:
     st.markdown("Enter what you hold. Each position is checked against its stop, target and the sell rules.")

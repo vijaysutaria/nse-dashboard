@@ -10,7 +10,8 @@ import plotly.express as px
 import plotly.graph_objects as go
 import streamlit as st
 
-from common import NIFTY_50, fetch_fundamentals, fetch_prices
+from common import fetch_fundamentals, fetch_prices
+from universes import universe_picker
 from db import holdings_editor
 from scoring import VERDICT_COLORS, cagr, color_verdict, evaluate, pct, sector_pe_medians
 from views import CLICK_HINT, goto_details, open_details_on_select
@@ -18,11 +19,7 @@ from views import CLICK_HINT, goto_details, open_details_on_select
 
 # ---------------------------------------------------------------- sidebar + data
 st.sidebar.title("⚙️ Settings")
-universe = st.sidebar.multiselect("Stock universe (NSE symbols)", NIFTY_50, default=NIFTY_50, key="lt_universe")
-extra = st.sidebar.text_input("Add more NSE symbols (comma-separated)", placeholder="PIDILITIND, DMART, HAL",
-                              key="lt_extra")
-if extra:
-    universe = list(dict.fromkeys(universe + [s.strip().upper() for s in extra.split(",") if s.strip()]))
+universe, list_name = universe_picker("lt")
 max_weight = st.sidebar.slider("Max weight per stock (%)", 5, 40, 20, 5)
 max_sector = st.sidebar.slider("Max weight per sector (%)", 15, 60, 35, 5)
 if st.sidebar.button("🔄 Refresh data", key="lt_refresh"):
@@ -44,7 +41,8 @@ def load(symbols: tuple[str, ...]):
     return prices, funds
 
 
-with st.spinner(f"Fetching 10 years of prices and fundamentals for {len(universe)} stocks (first load ≈ 30 s)…"):
+with st.spinner(f"Fetching 10 years of prices and fundamentals for {len(universe)} stocks ({list_name}). "
+                f"The first load each day can take {'1–2 minutes' if len(universe) > 250 else 'up to a minute'}…"):
     prices, funds = load(tuple(universe))
 if not prices:
     st.error("Couldn't fetch any data. Check your internet connection and try Refresh.")

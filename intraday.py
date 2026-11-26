@@ -11,7 +11,7 @@ import plotly.graph_objects as go
 import streamlit as st
 import yfinance as yf
 
-from common import NIFTY_50
+from universes import universe_picker
 from views import CLICK_HINT, open_details_on_select
 
 IST = ZoneInfo("Asia/Kolkata")
@@ -104,10 +104,8 @@ def color_setup(v: str):
 
 # ---------------------------------------------------------------- sidebar
 st.sidebar.title("⚙️ Settings")
-universe = st.sidebar.multiselect("Stock universe (NSE symbols)", NIFTY_50, default=NIFTY_50, key="id_universe")
-extra = st.sidebar.text_input("Add more NSE symbols (comma-separated)", key="id_extra")
-if extra:
-    universe = list(dict.fromkeys(universe + [s.strip().upper() for s in extra.split(",") if s.strip()]))
+universe, list_name = universe_picker("id", choices=("Nifty 50", "Nifty 100"),
+                                      help="Capped at 100 stocks so the page can refresh every 2 minutes.")
 or_minutes = st.sidebar.select_slider("Opening range", [5, 15, 30, 60], value=15, key="id_or",
                                       format_func=lambda m: f"First {m} min")
 rr = st.sidebar.slider("Reward : Risk for target", 1.0, 3.0, 2.0, 0.5, key="id_rr")

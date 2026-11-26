@@ -14,6 +14,7 @@ import streamlit as st
 
 DATA_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data")
 USERNAME_RE = re.compile(r"^[a-z0-9_.-]{3,30}$")
+POSTGRES_URL_RE = re.compile(r"postgres(?:ql)?(?:\+\w+)?://[^\s'\"]+")
 
 meta = sa.MetaData()
 users = sa.Table(
@@ -58,10 +59,13 @@ def secret(name: str) -> str | None:
 
 
 def _url() -> str:
-    url = secret("DATABASE_URL")
+    url = (secret("DATABASE_URL") or "").strip()
     if not url:
         os.makedirs(DATA_DIR, exist_ok=True)
         return f"sqlite:///{DATA_DIR}/app.db"
+    # Tolerate pasted extras such as quotes, a "DATABASE_URL =" label or Neon's "psql '...'" snippet.
+    if m := POSTGRES_URL_RE.search(url):
+        url = m.group(0)
     for prefix in ("postgres://", "postgresql://"):
         if url.startswith(prefix):
             return "postgresql+psycopg://" + url[len(prefix):]
